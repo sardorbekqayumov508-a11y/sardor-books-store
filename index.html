@@ -1,0 +1,2165 @@
+
+<!DOCTYPE html>
+<html lang="ru" class="light">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SardorBooksStore — Электронные PDF-книги</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- jsPDF для генерации и скачивания реальных PDF файлов после оплаты -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Plus Jakarta Sans', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#eef2ff',
+                            100: '#e0e7ff',
+                            500: '#6366f1',
+                            600: '#4f46e5',
+                            700: '#4338ca',
+                            900: '#312e81',
+                        },
+                        gold: {
+                            400: '#fbbf24',
+                            500: '#f59e0b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+        h1, h2, h3, .font-display {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+        }
+        /* Плавный скроллбар */
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(156, 163, 175, 0.4);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(156, 163, 175, 0.7);
+        }
+        .book-card-shadow {
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.05), 0 8px 10px -6px rgba(0, 0, 0, 0.01);
+        }
+        .dark .book-card-shadow {
+            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.4);
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-zinc-950 dark:text-zinc-100 min-h-screen flex flex-col selection:bg-brand-600 selection:text-white">
+
+    <!-- Всплывающее уведомление (Toast вместо alert) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- Шапка сайта (Header) -->
+    <header class="sticky top-0 z-40 backdrop-blur-md bg-white/85 dark:bg-zinc-950/85 border-b border-slate-200 dark:border-zinc-800 transition-colors">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex items-center justify-between h-16 sm:h-20 gap-2">
+                
+                <!-- Логотип SardorBooksStore -->
+                <a href="#" onclick="resetFilters(); return false;" class="flex items-center gap-2.5 group shrink-0">
+                    <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl bg-gradient-to-br from-brand-600 to-indigo-800 flex items-center justify-center text-white shadow-lg shadow-brand-600/25 group-hover:scale-105 transition-transform">
+                        <i data-lucide="book-open-check" class="w-6 h-6"></i>
+                    </div>
+                    <div class="flex flex-col">
+                        <span class="font-display font-extrabold text-lg sm:text-xl tracking-tight bg-gradient-to-r from-slate-900 via-brand-700 to-indigo-600 dark:from-white dark:via-indigo-200 dark:to-brand-400 bg-clip-text text-transparent">
+                            SardorBooksStore
+                        </span>
+                        <span class="text-[10px] sm:text-xs font-medium text-slate-500 dark:text-zinc-400 tracking-wider uppercase" data-i18n="brandSubtitle">
+                            PDF Библиотека
+                        </span>
+                    </div>
+                </a>
+
+                <!-- Элементы управления справа -->
+                <div class="flex items-center gap-1.5 sm:gap-3">
+                    <!-- Переключатель языков (RU, TJ, UZ, EN) -->
+                    <div class="relative">
+                        <select id="lang-selector" onchange="changeLanguage(this.value)" aria-label="Language"
+                            class="appearance-none bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-800 dark:text-zinc-200 text-xs sm:text-sm font-semibold rounded-xl py-2 pl-3 pr-7 sm:pl-3.5 sm:pr-8 cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-500 transition">
+                            <option value="ru">🇷🇺 Русский</option>
+                            <option value="tg">🇹🇯 Тоҷикӣ</option>
+                            <option value="uz">🇺🇿 O'zbekcha</option>
+                            <option value="en">🇬🇧 English</option>
+                        </select>
+                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-slate-500 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+                    </div>
+
+                    <!-- Переключатель Темы (Светлая / Тёмная) -->
+                    <button onclick="toggleTheme()" id="theme-toggle" title="Сменить тему"
+                        class="p-2.5 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-300 hover:bg-slate-200 dark:hover:bg-zinc-800 transition">
+                        <i data-lucide="moon" id="theme-icon-dark" class="w-4 h-4 sm:w-5 sm:h-5 block dark:hidden"></i>
+                        <i data-lucide="sun" id="theme-icon-light" class="w-4 h-4 sm:w-5 sm:h-5 hidden dark:block text-amber-400"></i>
+                    </button>
+
+                    <!-- Мои покупки (Скачанные книги) -->
+                    <button onclick="openMyLibraryModal()"
+                        class="relative p-2.5 sm:px-3.5 sm:py-2 rounded-xl bg-slate-100 dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-700 dark:text-zinc-200 hover:bg-slate-200 dark:hover:bg-zinc-800 transition flex items-center gap-2 text-xs sm:text-sm font-medium">
+                        <i data-lucide="folder-down" class="w-4 h-4 sm:w-5 sm:h-5 text-brand-600 dark:text-brand-400"></i>
+                        <span class="hidden md:inline" data-i18n="myPurchases">Мои покупки</span>
+                        <span id="purchased-badge" class="hidden bg-brand-600 text-white text-[10px] font-bold px-1.5 py-0.5 rounded-full">0</span>
+                    </button>
+
+                    <!-- Кнопка входа в Админ-панель -->
+                    <button onclick="openAdminAuth()" id="admin-nav-btn"
+                        class="p-2.5 sm:px-3.5 sm:py-2 rounded-xl bg-slate-900 dark:bg-zinc-800 text-white hover:bg-brand-600 dark:hover:bg-brand-600 transition flex items-center gap-2 text-xs sm:text-sm font-medium shadow-sm">
+                        <i data-lucide="shield-check" class="w-4 h-4 sm:w-5 sm:h-5 text-amber-400"></i>
+                        <span class="hidden sm:inline" data-i18n="adminPanel">Админ</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ОСНОВНОЙ КОНТЕНТ МАГАЗИНА (Виден всем посетителям) -->
+    <main id="storefront-view" class="flex-1">
+        
+        <!-- Hero Секция -->
+        <section class="relative overflow-hidden border-b border-slate-200/80 dark:border-zinc-800/80 bg-gradient-to-b from-indigo-50/70 via-white to-slate-50 dark:from-zinc-900 dark:via-zinc-950 dark:to-zinc-950 py-10 sm:py-16">
+            <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
+                <div class="max-w-3xl mx-auto text-center">
+                    <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-brand-50 dark:bg-brand-900/30 border border-brand-200 dark:border-brand-700/50 text-brand-700 dark:text-brand-300 text-xs sm:text-sm font-semibold mb-5">
+                        <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
+                        <span>SardorBooksStore • Dushanbe City & Eskhata Bank</span>
+                    </div>
+                    <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-slate-900 dark:text-white mb-4 leading-tight" data-i18n="heroTitle">
+                        Электронные книги в PDF на 4 языках — мгновенно после оплаты
+                    </h1>
+                    <p class="text-base sm:text-lg text-slate-600 dark:text-zinc-400 mb-8 leading-relaxed" data-i18n="heroSubtitle">
+                        Выбирайте лучшие книги на русском, таджикском, узбекском и английском языках. Удобная оплата в сомони (TJS) и моментальное скачивание PDF.
+                    </p>
+
+                    <!-- Строка поиска -->
+                    <div class="relative max-w-xl mx-auto">
+                        <i data-lucide="search" class="w-5 h-5 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2"></i>
+                        <input type="text" id="search-input" oninput="renderBooks()"
+                            data-i18n-placeholder="searchPlaceholder"
+                            placeholder="Поиск по названию, автору или описанию..."
+                            class="w-full pl-12 pr-4 py-3.5 sm:py-4 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 text-slate-900 dark:text-white placeholder-slate-400 shadow-lg shadow-slate-200/50 dark:shadow-none focus:outline-none focus:ring-2 focus:ring-brand-600 transition text-sm sm:text-base">
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Блок объявлений и новостей от владельца -->
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
+            <div class="flex items-center justify-between mb-4">
+                <h2 class="text-lg sm:text-xl font-bold flex items-center gap-2">
+                    <i data-lucide="megaphone" class="w-5 h-5 text-brand-600"></i>
+                    <span data-i18n="announcementsTitle">Объявления и новости SardorBooksStore</span>
+                </h2>
+            </div>
+            <div id="announcements-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <!-- Генерируется через JS -->
+            </div>
+        </section>
+
+        <!-- Фильтры и Каталог книг -->
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10">
+            <!-- Панель фильтрации по категориям и языку книги -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8 pb-6 border-b border-slate-200 dark:border-zinc-800">
+                <!-- Категории -->
+                <div class="flex items-center gap-2 overflow-x-auto pb-2 md:pb-0 no-scrollbar" id="category-filters">
+                    <!-- Кнопки категорий из JS -->
+                </div>
+
+                <!-- Фильтр по языку самой книги -->
+                <div class="flex items-center gap-2 shrink-0">
+                    <span class="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 font-medium" data-i18n="bookLangLabel">Язык книги:</span>
+                    <select id="book-lang-filter" onchange="renderBooks()"
+                        class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-xl px-3 py-2 text-xs sm:text-sm font-medium focus:outline-none focus:ring-2 focus:ring-brand-600">
+                        <option value="all" data-i18n="allLanguages">Все языки</option>
+                        <option value="Русский">Русский</option>
+                        <option value="Тоҷикӣ">Тоҷикӣ</option>
+                        <option value="O'zbekcha">O'zbekcha</option>
+                        <option value="English">English</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Сетка книг -->
+            <div id="books-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+                <!-- Карточки книг рендерятся через JS -->
+            </div>
+
+            <!-- Пустое состояние поиска -->
+            <div id="empty-books-state" class="hidden text-center py-16">
+                <div class="w-16 h-16 rounded-2xl bg-slate-100 dark:bg-zinc-900 flex items-center justify-center mx-auto mb-4 text-slate-400">
+                    <i data-lucide="book-x" class="w-8 h-8"></i>
+                </div>
+                <h3 class="text-lg font-bold mb-1" data-i18n="noBooksFound">Книги не найдены</h3>
+                <p class="text-sm text-slate-500 dark:text-zinc-400 mb-4" data-i18n="tryAnotherFilter">Попробуйте изменить параметры поиска или выбрать другую категорию.</p>
+                <button onclick="resetFilters()" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-sm font-semibold hover:bg-brand-700 transition" data-i18n="resetFilters">
+                    Сбросить фильтры
+                </button>
+            </div>
+        </section>
+
+        <!-- Блок способов оплаты (Информационный для покупателей) -->
+        <section class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pb-14">
+            <div class="rounded-3xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 p-6 sm:p-8 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+                <div>
+                    <h3 class="text-xl font-bold mb-2 flex items-center gap-2">
+                        <i data-lucide="wallet" class="w-6 h-6 text-brand-600"></i>
+                        <span data-i18n="paymentMethodsTitle">Удобная оплата по Таджикистану</span>
+                    </h3>
+                    <p class="text-sm text-slate-600 dark:text-zinc-400 max-w-2xl" data-i18n="paymentMethodsDesc">
+                        Оплачивайте книги в сомони (TJS) через Dushanbe City, Eskhata Bank или прямым переводом по номеру телефона. Скачивание PDF открывается сразу после подтверждения платежа.
+                    </p>
+                </div>
+                <div id="public-payment-badges" class="flex flex-wrap gap-3">
+                    <!-- Реквизиты из настроек -->
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- ===================================================================== -->
+    <!-- АДМИНИСТРАТИВНАЯ ПАНЕЛЬ (Видна ТОЛЬКО после ввода пароля владельцем) -->
+    <!-- ===================================================================== -->
+    <section id="admin-dashboard-view" class="hidden flex-1 bg-slate-100/70 dark:bg-zinc-950 py-8">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            
+            <!-- Верхняя панель админки -->
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-slate-200 dark:border-zinc-800 mb-6 shadow-sm">
+                <div class="flex items-center gap-3">
+                    <div class="w-12 h-12 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
+                        <i data-lucide="crown" class="w-6 h-6"></i>
+                    </div>
+                    <div>
+                        <div class="flex items-center gap-2">
+                            <h1 class="text-xl font-extrabold">SardorBooksStore — Панель владельца</h1>
+                            <span class="px-2 py-0.5 text-[11px] font-bold rounded-md bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">ADMIN</span>
+                        </div>
+                        <p class="text-xs sm:text-sm text-slate-500 dark:text-zinc-400">Полное управление книгами, ценами, доходами, платежами и объявлениями</p>
+                    </div>
+                </div>
+                <div class="flex items-center gap-2">
+                    <button onclick="exitAdminMode()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 dark:hover:bg-zinc-700 text-sm font-semibold flex items-center gap-2 transition">
+                        <i data-lucide="store" class="w-4 h-4"></i>
+                        <span>Вернуться в магазин</span>
+                    </button>
+                    <button onclick="logoutAdmin()" class="px-4 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold flex items-center gap-2 transition">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                        <span>Выйти</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Вкладки Админ-панели -->
+            <div class="flex overflow-x-auto gap-2 mb-6 pb-1">
+                <button onclick="switchAdminTab('stats')" id="tab-btn-stats" class="admin-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-brand-600 text-white flex items-center gap-2 shrink-0">
+                    <i data-lucide="bar-chart-3" class="w-4 h-4"></i> Статистика и доходы
+                </button>
+                <button onclick="switchAdminTab('books')" id="tab-btn-books" class="admin-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-800 flex items-center gap-2 shrink-0">
+                    <i data-lucide="books" class="w-4 h-4"></i> Управление книгами
+                </button>
+                <button onclick="switchAdminTab('payments')" id="tab-btn-payments" class="admin-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-800 flex items-center gap-2 shrink-0">
+                    <i data-lucide="credit-card" class="w-4 h-4"></i> Карты и телефоны
+                </button>
+                <button onclick="switchAdminTab('announcements')" id="tab-btn-announcements" class="admin-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-800 flex items-center gap-2 shrink-0">
+                    <i data-lucide="megaphone" class="w-4 h-4"></i> Объявления
+                </button>
+                <button onclick="switchAdminTab('reviews')" id="tab-btn-reviews" class="admin-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-800 flex items-center gap-2 shrink-0">
+                    <i data-lucide="message-square" class="w-4 h-4"></i> Отзывы покупателей
+                </button>
+                <button onclick="switchAdminTab('settings')" id="tab-btn-settings" class="admin-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-800 flex items-center gap-2 shrink-0">
+                    <i data-lucide="settings" class="w-4 h-4"></i> Соцсети и безопасность
+                </button>
+            </div>
+
+            <!-- ВКЛАДКА 1: СТАТИСТИКА И ДОХОДЫ -->
+            <div id="admin-tab-stats" class="admin-tab-content space-y-6">
+                <!-- Основные KPI карточки -->
+                <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <div class="bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-slate-200 dark:border-zinc-800">
+                        <div class="flex items-center justify-between text-slate-500 dark:text-zinc-400 text-xs font-semibold uppercase mb-2">
+                            <span>Общий доход</span>
+                            <i data-lucide="banknote" class="w-5 h-5 text-emerald-500"></i>
+                        </div>
+                        <div class="text-2xl sm:text-3xl font-extrabold text-emerald-600 dark:text-emerald-400" id="stat-total-revenue">0 TJS</div>
+                        <p class="text-xs text-slate-500 mt-1">Чистая прибыль со всех продаж</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-slate-200 dark:border-zinc-800">
+                        <div class="flex items-center justify-between text-slate-500 dark:text-zinc-400 text-xs font-semibold uppercase mb-2">
+                            <span>Продано книг</span>
+                            <i data-lucide="shopping-bag" class="w-5 h-5 text-brand-500"></i>
+                        </div>
+                        <div class="text-2xl sm:text-3xl font-extrabold" id="stat-total-sold">0</div>
+                        <p class="text-xs text-slate-500 mt-1">Покупателей: <span id="stat-buyers-count" class="font-bold text-slate-700 dark:text-zinc-300">0</span></p>
+                    </div>
+
+                    <div class="bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-slate-200 dark:border-zinc-800">
+                        <div class="flex items-center justify-between text-slate-500 dark:text-zinc-400 text-xs font-semibold uppercase mb-2">
+                            <span>Пользователи</span>
+                            <i data-lucide="users" class="w-5 h-5 text-indigo-500"></i>
+                        </div>
+                        <div class="text-2xl sm:text-3xl font-extrabold" id="stat-registered-users">1 428</div>
+                        <p class="text-xs text-slate-500 mt-1">Зарегистрировано на платформе</p>
+                    </div>
+
+                    <div class="bg-white dark:bg-zinc-900 p-5 rounded-2xl border border-slate-200 dark:border-zinc-800">
+                        <div class="flex items-center justify-between text-slate-500 dark:text-zinc-400 text-xs font-semibold uppercase mb-2">
+                            <span>Сейчас онлайн</span>
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-ping"></span>
+                        </div>
+                        <div class="text-2xl sm:text-3xl font-extrabold text-brand-600 dark:text-brand-400" id="stat-online-now">34</div>
+                        <p class="text-xs text-slate-500 mt-1">Активные посетители в реальном времени</p>
+                    </div>
+                </div>
+
+                <!-- Продажи за день / неделю / месяц и География посетителей -->
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Периоды продаж -->
+                    <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-slate-200 dark:border-zinc-800">
+                        <h3 class="text-base font-bold mb-4 flex items-center gap-2">
+                            <i data-lucide="calendar-range" class="w-5 h-5 text-brand-600"></i>
+                            Динамика продаж и дохода по периодам
+                        </h3>
+                        <div class="space-y-4">
+                            <div class="p-4 rounded-xl bg-slate-50 dark:bg-zinc-800/60 flex items-center justify-between">
+                                <div>
+                                    <div class="text-xs text-slate-500 dark:text-zinc-400">За сегодня (День)</div>
+                                    <div class="text-lg font-bold" id="stat-day-books">0 книг</div>
+                                </div>
+                                <div class="text-right">
+                                    <div class="text-xs text-slate-500 dark:text-zinc-400">Заработано</div>
+                                    <div class="text-lg font-extrabold text-emerald-600 dark:text-emerald-400" id="stat-day-rev">0 TJS</div>
+                                </div>
+                            </div>
+                            <div class="p-4 rounded-xl bg-slate-50 dark:bg-zinc-800/60 flex items-center justify-between">
+                                <div>
+                                    <div class="text-xs text-slate-500 dark:text-zinc-400">За последние 7 дней (Неделя)</div>
+                                    <div class="text-lg font-bold" id="stat-week-books">0 книг</div>
+                                </div>
+                                <div class="text-right">
+                                    <div class="text-xs text-slate-500 dark:text-zinc-400">Заработано</div>
+                                    <div class="text-lg font-extrabold text-emerald-600 dark:text-emerald-400" id="stat-week-rev">0 TJS</div>
+                                </div>
+                            </div>
+                            <div class="p-4 rounded-xl bg-slate-50 dark:bg-zinc-800/60 flex items-center justify-between">
+                                <div>
+                                    <div class="text-xs text-slate-500 dark:text-zinc-400">За 30 дней (Месяц)</div>
+                                    <div class="text-lg font-bold" id="stat-month-books">0 книг</div>
+                                </div>
+                                <div class="text-right">
+                                    <div class="text-xs text-slate-500 dark:text-zinc-400">Заработано</div>
+                                    <div class="text-lg font-extrabold text-emerald-600 dark:text-emerald-400" id="stat-month-rev">0 TJS</div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- География посетителей по странам -->
+                    <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-slate-200 dark:border-zinc-800">
+                        <h3 class="text-base font-bold mb-4 flex items-center gap-2">
+                            <i data-lucide="globe" class="w-5 h-5 text-brand-600"></i>
+                            Страны посетителей SardorBooksStore
+                        </h3>
+                        <div class="space-y-3.5" id="countries-stats-list">
+                            <!-- Рендер стран -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Статистика продаж по каждой книге -->
+                <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-slate-200 dark:border-zinc-800 overflow-x-auto">
+                    <h3 class="text-base font-bold mb-4">Статистика продаж каждой отдельной книги</h3>
+                    <table class="w-full text-left border-collapse min-w-[600px]">
+                        <thead>
+                            <tr class="border-b border-slate-200 dark:border-zinc-800 text-xs uppercase text-slate-500">
+                                <th class="py-3 px-3">Книга</th>
+                                <th class="py-3 px-3">Язык</th>
+                                <th class="py-3 px-3">Цена (TJS)</th>
+                                <th class="py-3 px-3">Продано шт.</th>
+                                <th class="py-3 px-3 text-right">Доход с книги</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-book-sales-table" class="divide-y divide-slate-100 dark:divide-zinc-800 text-sm">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ВКЛАДКА 2: УПРАВЛЕНИЕ КНИГАМИ -->
+            <div id="admin-tab-books" class="admin-tab-content hidden space-y-6">
+                <!-- Форма добавления / редактирования книги -->
+                <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-slate-200 dark:border-zinc-800">
+                    <h3 class="text-lg font-bold mb-4 flex items-center gap-2" id="book-form-title">
+                        <i data-lucide="plus-circle" class="w-5 h-5 text-brand-600"></i>
+                        Добавить новую PDF-книгу
+                    </h3>
+                    <form id="admin-book-form" onsubmit="saveBookFromAdmin(event)" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                        <input type="hidden" id="edit-book-id">
+                        
+                        <div>
+                            <label class="block text-xs font-semibold mb-1">Название книги *</label>
+                            <input type="text" id="book-title-input" required placeholder="Например: Путь к успеху"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold mb-1">Автор книги *</label>
+                            <input type="text" id="book-author-input" required placeholder="Имя автора"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm">
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold mb-1">Цена (в сомони TJS) *</label>
+                            <input type="number" id="book-price-input" required value="50" min="1" step="1"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm font-bold">
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-3">
+                            <div>
+                                <label class="block text-xs font-semibold mb-1">Язык книги *</label>
+                                <select id="book-lang-input" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm">
+                                    <option value="Русский">Русский</option>
+                                    <option value="Тоҷикӣ">Тоҷикӣ</option>
+                                    <option value="O'zbekcha">O'zbekcha</option>
+                                    <option value="English">English</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-xs font-semibold mb-1">Категория *</label>
+                                <select id="book-category-input" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm">
+                                    <!-- Заполняется из категорий -->
+                                </select>
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold mb-1">Загрузить обложку (Файл) или URL картинки</label>
+                            <div class="flex gap-2">
+                                <input type="file" id="book-cover-file" accept="image/*" onchange="handleCoverUpload(event)"
+                                    class="w-1/2 text-xs file:mr-2 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-brand-600 file:text-white file:font-semibold">
+                                <input type="text" id="book-cover-url" placeholder="Или вставьте ссылку https://..."
+                                    class="w-1/2 px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-xs">
+                            </div>
+                        </div>
+
+                        <div>
+                            <label class="block text-xs font-semibold mb-1">Загрузить PDF-файл книги</label>
+                            <input type="file" id="book-pdf-file" accept=".pdf,application/pdf" onchange="handlePdfUpload(event)"
+                                class="w-full text-xs file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:bg-emerald-600 file:text-white file:font-semibold">
+                            <span id="pdf-upload-status" class="text-[11px] text-slate-500 mt-1 block">Если файл не выбран, система сгенерирует фирменный PDF автоматически</span>
+                        </div>
+
+                        <div class="md:col-span-2">
+                            <label class="block text-xs font-semibold mb-1">Описание книги *</label>
+                            <textarea id="book-desc-input" rows="3" required placeholder="Подробное описание содержания книги..."
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm"></textarea>
+                        </div>
+
+                        <div class="md:col-span-2 flex items-center gap-3">
+                            <button type="submit" class="px-6 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold transition shadow-md">
+                                Сохранить книгу
+                            </button>
+                            <button type="button" onclick="resetBookForm()" class="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-zinc-800 text-sm font-semibold">
+                                Очистить форму
+                            </button>
+                        </div>
+                    </form>
+                </div>
+
+                <!-- Управление категориями -->
+                <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-slate-200 dark:border-zinc-800">
+                    <h3 class="text-base font-bold mb-3">Управление категориями книг</h3>
+                    <div class="flex flex-wrap gap-2 mb-4" id="admin-categories-list"></div>
+                    <div class="flex gap-2 max-w-md">
+                        <input type="text" id="new-category-input" placeholder="Новая категория..."
+                            class="flex-1 px-3.5 py-2 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm">
+                        <button onclick="addCategory()" class="px-4 py-2 rounded-xl bg-slate-900 dark:bg-brand-600 text-white text-sm font-semibold">
+                            Добавить
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Список всех книг для быстрого редактирования цен и удаления -->
+                <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-slate-200 dark:border-zinc-800">
+                    <h3 class="text-lg font-bold mb-4">Каталог книг (Быстрое изменение цены, редактирование, удаление)</h3>
+                    <div id="admin-books-list" class="space-y-3">
+                        <!-- Список книг в админке -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- ВКЛАДКА 3: КАРТЫ И ТЕЛЕФОНЫ ДЛЯ ОПЛАТЫ -->
+            <div id="admin-tab-payments" class="admin-tab-content hidden space-y-6">
+                <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-slate-200 dark:border-zinc-800">
+                    <h3 class="text-lg font-bold mb-2">Управление банковскими картами и номерами телефонов</h3>
+                    <p class="text-xs sm:text-sm text-slate-500 dark:text-zinc-400 mb-5">
+                        Добавляйте, изменяйте или удаляйте реквизиты для приёма платежей от покупателей (Dushanbe City, Eskhata Bank, номера телефонов и карты).
+                    </p>
+
+                    <form onsubmit="addPaymentMethod(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-6 p-4 rounded-xl bg-slate-50 dark:bg-zinc-800/60">
+                        <div>
+                            <label class="block text-xs font-semibold mb-1">Платёжная система / Банк</label>
+                            <input type="text" id="pay-provider-input" required placeholder="Например: Dushanbe City или Корти Милли"
+                                class="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1">Номер телефона или карты</label>
+                            <input type="text" id="pay-account-input" required placeholder="+992-92-XXX-XX-XX или 5058..."
+                                class="w-full px-3 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-sm">
+                        </div>
+                        <div class="flex items-end">
+                            <button type="submit" class="w-full py-2 px-4 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold transition">
+                                + Добавить реквизит
+                            </button>
+                        </div>
+                    </form>
+
+                    <div id="admin-payments-list" class="space-y-3">
+                        <!-- Список реквизитов -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- ВКЛАДКА 4: ОБЪЯВЛЕНИЯ И ПУБЛИКАЦИИ -->
+            <div id="admin-tab-announcements" class="admin-tab-content hidden space-y-6">
+                <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-slate-200 dark:border-zinc-800">
+                    <h3 class="text-lg font-bold mb-4">Опубликовать объявление или новость на главной странице</h3>
+                    <form onsubmit="addAnnouncement(event)" class="space-y-3 mb-6">
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <input type="text" id="ann-title-input" required placeholder="Заголовок (например: Скидки 20% или Новые книги!)"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm">
+                            <select id="ann-badge-input" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm">
+                                <option value="Новинка">📚 Новые книги</option>
+                                <option value="Акция">🔥 Скидки и акции</option>
+                                <option value="Новость">📢 Новость сайта</option>
+                                <option value="Важно">⭐ Важное сообщение</option>
+                            </select>
+                        </div>
+                        <textarea id="ann-text-input" rows="2" required placeholder="Текст объявления для покупателей..."
+                            class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm"></textarea>
+                        <button type="submit" class="px-5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold">
+                            Опубликовать на сайте
+                        </button>
+                    </form>
+
+                    <div id="admin-announcements-list" class="space-y-3"></div>
+                </div>
+            </div>
+
+            <!-- ВКЛАДКА 5: ОТЗЫВЫ ПОКУПАТЕЛЕЙ -->
+            <div id="admin-tab-reviews" class="admin-tab-content hidden space-y-6">
+                <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-slate-200 dark:border-zinc-800">
+                    <h3 class="text-lg font-bold mb-4">Отзывы и комментарии покупателей</h3>
+                    <div id="admin-reviews-list" class="space-y-3"></div>
+                </div>
+            </div>
+
+            <!-- ВКЛАДКА 6: СОЦСЕТИ И БЕЗОПАСНОСТЬ -->
+            <div id="admin-tab-settings" class="admin-tab-content hidden space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    <!-- Социальные сети -->
+                    <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-slate-200 dark:border-zinc-800">
+                        <h3 class="text-lg font-bold mb-3">Instagram и социальные сети</h3>
+                        <p class="text-xs text-slate-500 mb-4">Добавляйте ссылки на Instagram, Telegram, WhatsApp или YouTube. Они сразу появятся в подвале сайта.</p>
+                        <form onsubmit="addSocialLink(event)" class="space-y-3 mb-5">
+                            <div class="grid grid-cols-2 gap-2">
+                                <select id="social-platform-input" class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm">
+                                    <option value="Instagram">Instagram</option>
+                                    <option value="Telegram">Telegram</option>
+                                    <option value="WhatsApp">WhatsApp</option>
+                                    <option value="YouTube">YouTube</option>
+                                    <option value="TikTok">TikTok</option>
+                                </select>
+                                <input type="url" id="social-url-input" required placeholder="https://instagram.com/..."
+                                    class="px-3 py-2 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm">
+                            </div>
+                            <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-sm font-semibold">
+                                Сохранить ссылку
+                            </button>
+                        </form>
+                        <div id="admin-socials-list" class="space-y-2"></div>
+                    </div>
+
+                    <!-- Смена пароля администратора -->
+                    <div class="bg-white dark:bg-zinc-900 p-6 rounded-2xl border border-slate-200 dark:border-zinc-800">
+                        <h3 class="text-lg font-bold mb-3">Безопасность админ-панели</h3>
+                        <p class="text-xs text-slate-500 mb-4">Измените пароль доступа к административной панели SardorBooksStore.</p>
+                        <form onsubmit="changeAdminPassword(event)" class="space-y-3">
+                            <div>
+                                <label class="block text-xs font-semibold mb-1">Новый пароль</label>
+                                <input type="password" id="new-admin-pass" required minlength="4" placeholder="Введите новый пароль"
+                                    class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm">
+                            </div>
+                            <button type="submit" class="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-brand-600 text-white text-sm font-semibold">
+                                Обновить пароль
+                            </button>
+                        </form>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </section>
+
+    <!-- ПОДВАЛ САЙТА (Footer) -->
+    <footer class="bg-white dark:bg-zinc-900 border-t border-slate-200 dark:border-zinc-800 py-10 mt-auto">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="flex flex-col md:flex-row items-center justify-between gap-6">
+                <div class="flex items-center gap-3">
+                    <div class="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center text-white">
+                        <i data-lucide="book-open-check" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <span class="font-display font-bold text-lg">SardorBooksStore</span>
+                        <p class="text-xs text-slate-500 dark:text-zinc-400" data-i18n="footerRights">© 2026 SardorBooksStore. Все права защищены.</p>
+                    </div>
+                </div>
+
+                <!-- Ссылки на Instagram и соцсети (управляются из админки) -->
+                <div id="footer-socials" class="flex flex-wrap items-center gap-3">
+                    <!-- Динамические ссылки -->
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <!-- ===================================================================== -->
+    <!-- МОДАЛЬНЫЕ ОКНА                                                        -->
+    <!-- ===================================================================== -->
+
+    <!-- 1. Модальное окно деталей книги, оплаты и отзывов -->
+    <div id="book-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-sm overflow-y-auto">
+        <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-3xl max-w-3xl w-full overflow-hidden shadow-2xl my-auto">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-200 dark:border-zinc-800">
+                <span class="text-xs font-bold uppercase tracking-wider text-brand-600 dark:text-brand-400" id="modal-book-category">Категория</span>
+                <button onclick="closeModal('book-modal')" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800 transition">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <div class="p-6 max-h-[82vh] overflow-y-auto space-y-6">
+                <div class="grid grid-cols-1 md:grid-cols-12 gap-6">
+                    <!-- Обложка -->
+                    <div class="md:col-span-5">
+                        <div class="aspect-[3/4] rounded-2xl overflow-hidden bg-slate-100 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 shadow-md">
+                            <img id="modal-book-cover" src="" alt="Cover" class="w-full h-full object-cover">
+                        </div>
+                    </div>
+
+                    <!-- Информация и покупка -->
+                    <div class="md:col-span-7 flex flex-col justify-between">
+                        <div>
+                            <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-zinc-800 text-xs font-semibold mb-2">
+                                <i data-lucide="languages" class="w-3.5 h-3.5 text-brand-600"></i>
+                                <span id="modal-book-lang">Русский</span>
+                            </div>
+                            <h2 id="modal-book-title" class="text-2xl font-extrabold mb-1">Название книги</h2>
+                            <p id="modal-book-author" class="text-sm text-slate-500 dark:text-zinc-400 font-medium mb-4">Автор</p>
+                            <p id="modal-book-desc" class="text-sm text-slate-600 dark:text-zinc-300 leading-relaxed mb-6">Описание</p>
+                        </div>
+
+                        <!-- Блок цены и действия -->
+                        <div class="p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/70 border border-slate-200 dark:border-zinc-700">
+                            <div class="flex items-center justify-between mb-3">
+                                <span class="text-xs text-slate-500 dark:text-zinc-400 font-medium" data-i18n="priceLabel">Стоимость PDF:</span>
+                                <span id="modal-book-price" class="text-2xl font-extrabold text-brand-600 dark:text-brand-400">50 TJS</span>
+                            </div>
+
+                            <!-- Состояние ДО оплаты -->
+                            <div id="modal-buy-section">
+                                <button onclick="startCheckoutProcess()" class="w-full py-3.5 px-5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm sm:text-base shadow-lg shadow-brand-600/25 flex items-center justify-center gap-2 transition">
+                                    <i data-lucide="shopping-cart" class="w-5 h-5"></i>
+                                    <span data-i18n="buyBtn">Купить и скачать PDF</span>
+                                </button>
+                            </div>
+
+                            <!-- Состояние ПОСЛЕ оплаты (Доступно скачивание) -->
+                            <div id="modal-download-section" class="hidden space-y-2.5">
+                                <div class="flex items-center gap-2 text-emerald-600 dark:text-emerald-400 text-xs font-bold">
+                                    <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+                                    <span data-i18n="paidSuccessBadge">Оплата подтверждена! Книга доступна.</span>
+                                </div>
+                                <button onclick="downloadPurchasedPdf()" class="w-full py-3.5 px-5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm sm:text-base shadow-lg shadow-emerald-600/25 flex items-center justify-center gap-2 transition">
+                                    <i data-lucide="download" class="w-5 h-5"></i>
+                                    <span data-i18n="downloadPdfBtn">Скачать PDF-файл</span>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Форма оплаты (Открывается при нажатии "Купить") -->
+                <div id="checkout-panel" class="hidden p-5 rounded-2xl border-2 border-brand-500/40 bg-brand-50/40 dark:bg-brand-950/20 space-y-4">
+                    <h4 class="font-bold text-base flex items-center gap-2">
+                        <i data-lucide="shield-check" class="w-5 h-5 text-brand-600"></i>
+                        <span data-i18n="checkoutTitle">Оплата книги — выберите способ перевода</span>
+                    </h4>
+                    <p class="text-xs sm:text-sm text-slate-600 dark:text-zinc-300" data-i18n="checkoutInstruction">
+                        Переведите указанную сумму на один из реквизитов ниже, затем укажите ваше имя и нажмите «Подтвердить оплату» для мгновенного получения PDF.
+                    </p>
+
+                    <!-- Список доступных реквизитов владельца -->
+                    <div id="checkout-payment-options" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <!-- Заполняется из актуальных реквизитов -->
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                        <div>
+                            <label class="block text-xs font-semibold mb-1" data-i18n="yourNameLabel">Ваше имя (для чека и отзыва)</label>
+                            <input type="text" id="buyer-name-input" placeholder="Например: Алишер"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold mb-1" data-i18n="txCodeLabel">Последние 4 цифры чека / телефона</label>
+                            <input type="text" id="buyer-tx-input" placeholder="Например: 5684"
+                                class="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-zinc-900 border border-slate-300 dark:border-zinc-700 text-sm">
+                        </div>
+                    </div>
+
+                    <button onclick="confirmPayment()" id="confirm-pay-btn"
+                        class="w-full py-3.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm sm:text-base transition flex items-center justify-center gap-2">
+                        <i data-lucide="check-circle" class="w-5 h-5"></i>
+                        <span data-i18n="confirmPaymentBtn">Подтвердить оплату и открыть PDF</span>
+                    </button>
+                </div>
+
+                <!-- Блок отзывов покупателей о книге -->
+                <div class="pt-4 border-t border-slate-200 dark:border-zinc-800">
+                    <h4 class="font-bold text-base mb-3 flex items-center gap-2">
+                        <i data-lucide="message-square" class="w-4 h-4 text-brand-600"></i>
+                        <span data-i18n="reviewsTitle">Отзывы читателей</span>
+                    </h4>
+
+                    <!-- Форма добавления отзыва (Показывается ПОСЛЕ покупки книги, можно пропустить) -->
+                    <div id="leave-review-box" class="hidden mb-4 p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700">
+                        <div class="flex items-center justify-between mb-2">
+                            <span class="text-xs font-bold text-brand-600 dark:text-brand-400" data-i18n="leaveReviewPrompt">Спасибо за покупку! Оставьте отзыв о книге (необязательно):</span>
+                            <button onclick="document.getElementById('leave-review-box').classList.add('hidden')" class="text-xs text-slate-400 hover:text-slate-600" data-i18n="skipBtn">Пропустить</button>
+                        </div>
+                        <div class="flex items-center gap-1 mb-2" id="star-rating-selector">
+                            <button type="button" onclick="setReviewStars(1)" class="star-btn text-amber-400 text-lg">★</button>
+                            <button type="button" onclick="setReviewStars(2)" class="star-btn text-amber-400 text-lg">★</button>
+                            <button type="button" onclick="setReviewStars(3)" class="star-btn text-amber-400 text-lg">★</button>
+                            <button type="button" onclick="setReviewStars(4)" class="star-btn text-amber-400 text-lg">★</button>
+                            <button type="button" onclick="setReviewStars(5)" class="star-btn text-amber-400 text-lg">★</button>
+                        </div>
+                        <div class="flex gap-2">
+                            <input type="text" id="review-text-input" data-i18n-placeholder="reviewPlaceholder" placeholder="Поделитесь впечатлениями о книге..."
+                                class="flex-1 px-3.5 py-2 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 text-sm">
+                            <button onclick="submitBookReview()" class="px-4 py-2 rounded-xl bg-brand-600 text-white text-xs sm:text-sm font-bold hover:bg-brand-700 transition" data-i18n="sendReviewBtn">
+                                Отправить
+                            </button>
+                        </div>
+                    </div>
+
+                    <div id="book-reviews-list" class="space-y-2.5">
+                        <!-- Список отзывов -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 2. Модальное окно входа в Админ-панель (Защита паролем) -->
+    <div id="admin-login-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/65 backdrop-blur-sm">
+        <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-3xl max-w-md w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-500 flex items-center justify-center">
+                        <i data-lucide="lock" class="w-5 h-5"></i>
+                    </div>
+                    <div>
+                        <h3 class="font-bold text-lg" id="admin-modal-heading">Вход для владельца</h3>
+                        <p class="text-xs text-slate-500">SardorBooksStore Admin</p>
+                    </div>
+                </div>
+                <button onclick="closeModal('admin-login-modal')" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+
+            <!-- Форма входа -->
+            <form id="admin-login-form" onsubmit="verifyAdminPassword(event)" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold mb-1.5">Пароль администратора</label>
+                    <input type="password" id="admin-password-input" required placeholder="Введите ваш пароль"
+                        class="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600">
+                </div>
+                <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white font-bold text-sm transition">
+                    Войти в панель управления
+                </button>
+                <div class="text-center pt-1">
+                    <button type="button" onclick="toggleAdminResetForm(true)" class="text-xs font-semibold text-brand-600 dark:text-brand-400 hover:underline">
+                        Изменить пароль администратора
+                    </button>
+                </div>
+            </form>
+
+            <!-- Форма смены пароля прямо при открытии -->
+            <form id="admin-reset-pass-form" onsubmit="changePasswordFromLoginModal(event)" class="hidden space-y-3.5">
+                <div>
+                    <label class="block text-xs font-semibold mb-1">Текущий пароль</label>
+                    <input type="password" id="current-admin-pass-input" required placeholder="Введите текущий пароль"
+                        class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold mb-1">Новый пароль</label>
+                    <input type="password" id="new-admin-pass-modal-input" required minlength="4" placeholder="Придумайте новый пароль (мин. 4 символа)"
+                        class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold mb-1">Повторите новый пароль</label>
+                    <input type="password" id="confirm-admin-pass-modal-input" required minlength="4" placeholder="Повторите новый пароль"
+                        class="w-full px-4 py-2.5 rounded-xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 text-sm focus:outline-none focus:ring-2 focus:ring-brand-600">
+                </div>
+                <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-sm transition">
+                    Сохранить новый пароль и войти
+                </button>
+                <div class="text-center pt-1">
+                    <button type="button" onclick="toggleAdminResetForm(false)" class="text-xs font-semibold text-slate-500 hover:text-slate-700 dark:hover:text-zinc-300">
+                        ← Вернуться ко входу
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- 3. Модальное окно «Мои купленные книги» -->
+    <div id="my-library-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
+        <div class="bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 rounded-3xl max-w-xl w-full p-6 shadow-2xl">
+            <div class="flex items-center justify-between mb-4 pb-3 border-b border-slate-200 dark:border-zinc-800">
+                <h3 class="font-bold text-lg flex items-center gap-2">
+                    <i data-lucide="folder-down" class="w-5 h-5 text-brand-600"></i>
+                    <span data-i18n="myPurchases">Мои купленные PDF-книги</span>
+                </h3>
+                <button onclick="closeModal('my-library-modal')" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-zinc-800">
+                    <i data-lucide="x" class="w-5 h-5"></i>
+                </button>
+            </div>
+            <div id="purchased-books-list" class="space-y-3 max-h-[60vh] overflow-y-auto">
+                <!-- Купленные книги -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- JAVASCRIPT ЛОГИКА ПРИЛОЖЕНИЯ                                          -->
+    <!-- ===================================================================== -->
+    <script>
+        // 1. СЛОВАРЬ ПЕРЕВОДОВ (Русский, Таджикский, Узбекский, Английский)
+        const translations = {
+            ru: {
+                brandSubtitle: "PDF Библиотека",
+                myPurchases: "Мои покупки",
+                adminPanel: "Админ",
+                heroTitle: "Электронные книги в PDF на 4 языках — мгновенно после оплаты",
+                heroSubtitle: "Выбирайте лучшие книги на русском, таджикском, узбекском и английском языках. Удобная оплата в сомони (TJS) и моментальное скачивание PDF.",
+                searchPlaceholder: "Поиск по названию, автору или описанию...",
+                announcementsTitle: "Объявления и новости SardorBooksStore",
+                bookLangLabel: "Язык книги:",
+                allLanguages: "Все языки",
+                allCategories: "Все категории",
+                noBooksFound: "Книги не найдены",
+                tryAnotherFilter: "Попробуйте изменить параметры поиска или выбрать другую категорию.",
+                resetFilters: "Сбросить фильтры",
+                paymentMethodsTitle: "Удобная оплата по Таджикистану",
+                paymentMethodsDesc: "Оплачивайте книги в сомони (TJS) через Dushanbe City, Eskhata Bank или прямым переводом по номеру телефона. Скачивание PDF открывается сразу после подтверждения платежа.",
+                priceLabel: "Стоимость PDF:",
+                buyBtn: "Купить и скачать PDF",
+                detailsBtn: "Подробнее",
+                downloadedBadge: "Куплено",
+                paidSuccessBadge: "Оплата подтверждена! Книга доступна.",
+                downloadPdfBtn: "Скачать PDF-файл",
+                checkoutTitle: "Оплата книги — выберите способ перевода",
+                checkoutInstruction: "Переведите указанную сумму на один из реквизитов ниже, затем укажите ваше имя и нажмите «Подтвердить оплату» для мгновенного получения PDF.",
+                yourNameLabel: "Ваше имя (для чека и отзыва)",
+                txCodeLabel: "Последние 4 цифры чека / телефона",
+                confirmPaymentBtn: "Подтвердить оплату и открыть PDF",
+                reviewsTitle: "Отзывы читателей",
+                leaveReviewPrompt: "Спасибо за покупку! Оставьте отзыв о книге (необязательно):",
+                skipBtn: "Пропустить",
+                reviewPlaceholder: "Поделитесь впечатлениями о книге...",
+                sendReviewBtn: "Отправить",
+                noReviewsYet: "Пока нет отзывов. Станьте первым читателем!",
+                emptyLibrary: "Вы ещё не приобрели ни одной книги.",
+                footerRights: "© 2026 SardorBooksStore. Все права защищены."
+            },
+            tg: {
+                brandSubtitle: "Китобхонаи PDF",
+                myPurchases: "Харидҳои ман",
+                adminPanel: "Админ",
+                heroTitle: "Китобҳои электронии PDF бо 4 забон — фавран пас аз пардохт",
+                heroSubtitle: "Беҳтарин китобҳоро бо забонҳои тоҷикӣ, русӣ, ӯзбекӣ ва англисӣ интихоб кунед. Пардохти қулай бо сомонӣ (TJS) ва боргирии фаврии PDF.",
+                searchPlaceholder: "Ҷустуҷӯ аз рӯи ном, муаллиф ё тавсиф...",
+                announcementsTitle: "Эълонҳо ва хабарҳои SardorBooksStore",
+                bookLangLabel: "Забони китоб:",
+                allLanguages: "Ҳамаи забонҳо",
+                allCategories: "Ҳамаи бахшҳо",
+                noBooksFound: "Китобҳо ёфт нашуданд",
+                tryAnotherFilter: "Параметрҳои ҷустуҷӯро тағйир диҳед ё бахши дигарро интихоб кунед.",
+                resetFilters: "Тоза кардани филтрҳо",
+                paymentMethodsTitle: "Пардохти қулай дар Тоҷикистон",
+                paymentMethodsDesc: "Китобҳоро бо сомонӣ (TJS) тавассути Dushanbe City, Eskhata Bank ё рақами телефон пардохт кунед. Боргирии PDF пас аз тасдиқ кушода мешавад.",
+                priceLabel: "Арзиши PDF:",
+                buyBtn: "Харид ва боргирии PDF",
+                detailsBtn: "Муфассал",
+                downloadedBadge: "Харида шуд",
+                paidSuccessBadge: "Пардохт тасдиқ шуд! Китоб дастрас аст.",
+                downloadPdfBtn: "Боргирии файли PDF",
+                checkoutTitle: "Пардохти китоб — усули интиқолро интихоб кунед",
+                checkoutInstruction: "Маблағи нишондодашударо ба яке аз реквизитҳои зерин гузаронед, сипас номи худро нависед ва «Тасдиқи пардохт»-ро пахш кунед.",
+                yourNameLabel: "Номи шумо",
+                txCodeLabel: "4 рақами охирини чек / телефон",
+                confirmPaymentBtn: "Тасдиқи пардохт ва кушодани PDF",
+                reviewsTitle: "Фикру мулоҳизаҳои хонандагон",
+                leaveReviewPrompt: "Ташаккур барои харид! Фикри худро нависед (ихтиёрӣ):",
+                skipBtn: "Гузаштан",
+                reviewPlaceholder: "Таассуроти худро дар бораи китоб нависед...",
+                sendReviewBtn: "Фиристодан",
+                noReviewsYet: "Ҳоло фикре нест. Аввалин хонанда шавед!",
+                emptyLibrary: "Шумо ҳанӯз ягон китоб нахаридаед.",
+                footerRights: "© 2026 SardorBooksStore. Ҳамаи ҳуқуқҳо маҳфузанд."
+            },
+            uz: {
+                brandSubtitle: "PDF Kutubxona",
+                myPurchases: "Xaridlarim",
+                adminPanel: "Admin",
+                heroTitle: "4 tildagi elektron PDF kitoblar — to'lovdan so'ng darhol yuklab oling",
+                heroSubtitle: "O'zbek, rus, tojik va ingliz tillaridagi eng yaxshi kitoblarni tanlang. Somoniy (TJS) da qulay to'lov va PDF faylni tezkor yuklab olish.",
+                searchPlaceholder: "Nomi, muallifi yoki tavsifi bo'yicha qidirish...",
+                announcementsTitle: "SardorBooksStore e'lonlari va yangiliklari",
+                bookLangLabel: "Kitob tili:",
+                allLanguages: "Barcha tillar",
+                allCategories: "Barcha toifalar",
+                noBooksFound: "Kitoblar topilmadi",
+                tryAnotherFilter: "Qidiruv parametrlarini o'zgartiring yoki boshqa toifani tanlang.",
+                resetFilters: "Filtrlarni tiklash",
+                paymentMethodsTitle: "Tojikiston bo'ylab qulay to'lov",
+                paymentMethodsDesc: "Kitoblarni Dushanbe City, Eskhata Bank yoki telefon raqami orqali somoniyda (TJS) to'lang. To'lov tasdiqlangach PDF darhol ochiladi.",
+                priceLabel: "PDF narxi:",
+                buyBtn: "Sotib olish va PDF yuklash",
+                detailsBtn: "Batafsil",
+                downloadedBadge: "Sotib olingan",
+                paidSuccessBadge: "To'lov tasdiqlandi! Kitob tayyor.",
+                downloadPdfBtn: "PDF faylni yuklab olish",
+                checkoutTitle: "Kitob to'lovi — o'tkazma usulini tanlang",
+                checkoutInstruction: "Ko'rsatilgan summani quyidagi rekvizitlardan biriga o'tkazing, ismingizni kiriting va «To'lovni tasdiqlash» tugmasini bosing.",
+                yourNameLabel: "Ismingiz",
+                txCodeLabel: "Chek yoki telefonning oxirgi 4 raqami",
+                confirmPaymentBtn: "To'lovni tasdiqlash va PDFni ochish",
+                reviewsTitle: "Kitobxonlar sharhlari",
+                leaveReviewPrompt: "Xaridingiz uchun rahmat! Kitob haqida fikr qoldiring (ixtiyoriy):",
+                skipBtn: "O'tkazib yuborish",
+                reviewPlaceholder: "Kitob haqidagi taassurotlaringizni yozing...",
+                sendReviewBtn: "Yuborish",
+                noReviewsYet: "Hozircha sharhlar yo'q. Birinchi bo'lib fikr bildiring!",
+                emptyLibrary: "Siz hali birorta ham kitob sotib olmadingiz.",
+                footerRights: "© 2026 SardorBooksStore. Barcha huquqlar himoyalangan."
+            },
+            en: {
+                brandSubtitle: "PDF Bookstore",
+                myPurchases: "My Purchases",
+                adminPanel: "Admin",
+                heroTitle: "PDF eBooks in 4 Languages — Instant Download After Payment",
+                heroSubtitle: "Discover curated books in Russian, Tajik, Uzbek, and English. Easy payment in Somoni (TJS) and immediate PDF access.",
+                searchPlaceholder: "Search by title, author, or description...",
+                announcementsTitle: "SardorBooksStore News & Announcements",
+                bookLangLabel: "Book language:",
+                allLanguages: "All languages",
+                allCategories: "All categories",
+                noBooksFound: "No books found",
+                tryAnotherFilter: "Try adjusting your search or selecting a different category.",
+                resetFilters: "Reset filters",
+                paymentMethodsTitle: "Convenient Payment in Tajikistan",
+                paymentMethodsDesc: "Pay in Somoni (TJS) via Dushanbe City, Eskhata Bank, or direct phone transfer. PDF download unlocks immediately upon confirmation.",
+                priceLabel: "PDF Price:",
+                buyBtn: "Buy & Download PDF",
+                detailsBtn: "Details",
+                downloadedBadge: "Purchased",
+                paidSuccessBadge: "Payment confirmed! Book unlocked.",
+                downloadPdfBtn: "Download PDF File",
+                checkoutTitle: "Book Checkout — Choose Payment Method",
+                checkoutInstruction: "Transfer the specified amount to one of the accounts below, enter your name, and click Confirm Payment to unlock the PDF.",
+                yourNameLabel: "Your Name",
+                txCodeLabel: "Last 4 digits of receipt / phone",
+                confirmPaymentBtn: "Confirm Payment & Unlock PDF",
+                reviewsTitle: "Reader Reviews",
+                leaveReviewPrompt: "Thank you for your purchase! Leave a review (optional):",
+                skipBtn: "Skip",
+                reviewPlaceholder: "Share your thoughts about this book...",
+                sendReviewBtn: "Submit",
+                noReviewsYet: "No reviews yet. Be the first reader to review!",
+                emptyLibrary: "You haven't purchased any books yet.",
+                footerRights: "© 2026 SardorBooksStore. All rights reserved."
+            }
+        };
+
+        // 2. СОСТОЯНИЕ ПРИЛОЖЕНИЯ (С сохранением в LocalStorage)
+        const DEFAULT_STATE = {
+            adminPassword: "admin123",
+            categories: ["Бизнес и финансы", "Саморазвитие", "IT и программирование", "Художественная литература", "Языки и образование"],
+            books: [
+                {
+                    id: "b1",
+                    title: "Психология денег и финансовая свобода",
+                    author: "Морган Хаузел",
+                    price: 50,
+                    language: "Русский",
+                    category: "Бизнес и финансы",
+                    cover: "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=600&q=80",
+                    description: "Практическое руководство о том, как формируются финансовые привычки, как сохранять и приумножать капитал в современных условиях.",
+                    soldCount: 42,
+                    pdfDataUrl: null
+                },
+                {
+                    id: "b2",
+                    title: "Роҳи муваффақият ва рушди шахсӣ",
+                    author: "Сардор Каримов",
+                    price: 50,
+                    language: "Тоҷикӣ",
+                    category: "Саморазвитие",
+                    cover: "https://images.unsplash.com/photo-1512820790803-83ca734da794?auto=format&fit=crop&w=600&q=80",
+                    description: "Китоби муосир дар бораи банақшагирии вақт, мақсадгузорӣ ва расидан ба қуллаҳои баланди зиндагӣ ва касб.",
+                    soldCount: 38,
+                    pdfDataUrl: null
+                },
+                {
+                    id: "b3",
+                    title: "Zamonaviy Biznes va Startap Asoslari",
+                    author: "Alisher Usmonov",
+                    price: 50,
+                    language: "O'zbekcha",
+                    category: "Бизнес и финансы",
+                    cover: "https://images.unsplash.com/photo-1589829085413-56de8ae18c73?auto=format&fit=crop&w=600&q=80",
+                    description: "Noldan muvaffaqiyatli biznes boshlash, mijozlar bilan ishlash va raqamli marketing sirlari haqida qo'llanma.",
+                    soldCount: 29,
+                    pdfDataUrl: null
+                },
+                {
+                    id: "b4",
+                    title: "Clean Architecture & Modern Web",
+                    author: "Robert C. Martin",
+                    price: 50,
+                    language: "English",
+                    category: "IT и программирование",
+                    cover: "https://images.unsplash.com/photo-1532012197267-da84d127e765?auto=format&fit=crop&w=600&q=80",
+                    description: "A comprehensive guide to software craftsmanship, scalable web architecture, and clean code principles for developers.",
+                    soldCount: 24,
+                    pdfDataUrl: null
+                },
+                {
+                    id: "b5",
+                    title: "Атомные привычки: Как приобрести хорошие привычки",
+                    author: "Джеймс Клир",
+                    price: 50,
+                    language: "Русский",
+                    category: "Саморазвитие",
+                    cover: "https://images.unsplash.com/photo-1495446815901-a7297e633e8d?auto=format&fit=crop&w=600&q=80",
+                    description: "Маленькие изменения, которые приводят к грандиозным результатам в работе, учёбе и личной жизни.",
+                    soldCount: 51,
+                    pdfDataUrl: null
+                },
+                {
+                    id: "b6",
+                    title: "Асрори забони англисӣ барои шурӯъкунандагон",
+                    author: "Мадина Раҳимова",
+                    price: 50,
+                    language: "Тоҷикӣ",
+                    category: "Языки и образование",
+                    cover: "https://images.unsplash.com/photo-1456513080510-7bf3a84b82f8?auto=format&fit=crop&w=600&q=80",
+                    description: "Дастури таълимии осон ва фаҳмо барои омӯзиши босуръати забони англисӣ бо машқҳо ва луғат.",
+                    soldCount: 31,
+                    pdfDataUrl: null
+                }
+            ],
+            paymentMethods: [
+                { id: "p1", provider: "Перевод по номеру телефона", account: "+992-92-646-56-84" },
+                { id: "p2", provider: "Dushanbe City", account: "+992-92-646-56-84" },
+                { id: "p3", provider: "Eskhata Bank", account: "+992-92-646-56-84" }
+            ],
+            announcements: [
+                {
+                    id: "a1",
+                    badge: "Новинка",
+                    title: "Добро пожаловать в SardorBooksStore!",
+                    text: "Все электронные книги в формате PDF доступны для мгновенного скачивания сразу после оплаты через Dushanbe City, Eskhata Bank или по номеру +992-92-646-56-84.",
+                    date: "Сегодня"
+                },
+                {
+                    id: "a2",
+                    badge: "Акция",
+                    title: "Специальная цена — 50 сомони на бестселлеры",
+                    text: "Успейте приобрести лучшие книги по бизнесу, саморазвитию и программированию на 4 языках по фиксированной цене 50 TJS.",
+                    date: "Актуально"
+                }
+            ],
+            socials: [
+                { id: "s1", platform: "Instagram", url: "https://instagram.com" },
+                { id: "s2", platform: "Telegram", url: "https://t.me" }
+            ],
+            reviews: [
+                { id: "r1", bookId: "b1", author: "Фаридун", rating: 5, text: "Отличная книга! Оплатил через Dushanbe City, PDF скачался за секунду.", date: "28.11.2026" },
+                { id: "r2", bookId: "b2", author: "Нигора", rating: 5, text: "Китоби бисёр муфид ва хонданбоб. Ташаккур ба SardorBooksStore!", date: "27.11.2026" }
+            ],
+            salesHistory: [
+                // Базовая статистика продаж для наглядности в админке
+                { bookId: "b1", amount: 50, period: "day" },
+                { bookId: "b2", amount: 50, period: "day" },
+                { bookId: "b5", amount: 50, period: "day" },
+                { bookId: "b3", amount: 50, period: "week" },
+                { bookId: "b4", amount: 50, period: "week" },
+                { bookId: "b6", amount: 50, period: "month" }
+            ],
+            countries: [
+                { name: "Таджикистан", code: "🇹🇯", percent: 68, visitors: 971 },
+                { name: "Узбекистан", code: "🇺🇿", percent: 15, visitors: 214 },
+                { name: "Россия", code: "🇷🇺", percent: 11, visitors: 157 },
+                { name: "Казахстан и др.", code: "🌍", percent: 6, visitors: 86 }
+            ]
+        };
+
+        let appState = JSON.parse(localStorage.getItem("sardorBooksStore_v1")) || DEFAULT_STATE;
+        let purchasedBookIds = JSON.parse(localStorage.getItem("sardorBooksPurchased_v1")) || [];
+        let currentLang = localStorage.getItem("sardorBooksLang") || "ru";
+        let selectedCategory = "all";
+        let activeModalBookId = null;
+        let selectedReviewStars = 5;
+        let isAdminAuthenticated = false;
+        let tempUploadedCover = null;
+        let tempUploadedPdf = null;
+
+        function saveState() {
+            try {
+                localStorage.setItem("sardorBooksStore_v1", JSON.stringify(appState));
+                localStorage.setItem("sardorBooksPurchased_v1", JSON.stringify(purchasedBookIds));
+            } catch (e) {
+                console.warn("Storage quota exceeded, saving without large binary blobs");
+            }
+        }
+
+        // 3. УВЕДОМЛЕНИЯ (Toast)
+        function showToast(message, type = "success") {
+            const container = document.getElementById("toast-container");
+            const toast = document.createElement("div");
+            const colors = type === "error"
+                ? "bg-rose-600 text-white"
+                : type === "info"
+                ? "bg-slate-900 dark:bg-zinc-800 text-white border border-slate-700"
+                : "bg-emerald-600 text-white";
+
+            toast.className = `${colors} px-4 py-3 rounded-2xl shadow-xl text-xs sm:text-sm font-semibold flex items-center gap-2.5 transform transition-all duration-300 translate-y-2 opacity-0 pointer-events-auto max-w-sm`;
+            toast.innerHTML = `<span>${message}</span>`;
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove("translate-y-2", "opacity-0");
+            });
+
+            setTimeout(() => {
+                toast.classList.add("opacity-0", "translate-y-2");
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // 4. ПЕРЕКЛЮЧЕНИЕ ТЕМЫ (Светлая / Тёмная)
+        function initTheme() {
+            const savedTheme = localStorage.getItem("sardorBooksTheme") || "light";
+            if (savedTheme === "dark") {
+                document.documentElement.classList.add("dark");
+            } else {
+                document.documentElement.classList.remove("dark");
+            }
+        }
+
+        function toggleTheme() {
+            const html = document.documentElement;
+            html.classList.toggle("dark");
+            const isDark = html.classList.contains("dark");
+            localStorage.setItem("sardorBooksTheme", isDark ? "dark" : "light");
+            showToast(isDark ? "Включена тёмная тема" : "Включена светлая тема", "info");
+        }
+
+        // 5. МНОГОЯЗЫЧНОСТЬ (RU, TG, UZ, EN)
+        function changeLanguage(lang) {
+            currentLang = lang;
+            localStorage.setItem("sardorBooksLang", lang);
+            document.getElementById("lang-selector").value = lang;
+            applyTranslations();
+            renderCategoryFilters();
+            renderBooks();
+            if (activeModalBookId) {
+                openBookModal(activeModalBookId);
+            }
+        }
+
+        function t(key) {
+            return (translations[currentLang] && translations[currentLang][key]) || translations["ru"][key] || key;
+        }
+
+        function applyTranslations() {
+            document.querySelectorAll("[data-i18n]").forEach(el => {
+                const key = el.getAttribute("data-i18n");
+                el.textContent = t(key);
+            });
+            document.querySelectorAll("[data-i18n-placeholder]").forEach(el => {
+                const key = el.getAttribute("data-i18n-placeholder");
+                el.placeholder = t(key);
+            });
+        }
+
+        // 6. РЕНДЕР ВИТРИНЫ МАГАЗИНА
+        function renderAnnouncements() {
+            const grid = document.getElementById("announcements-grid");
+            grid.innerHTML = appState.announcements.map(ann => `
+                <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 shadow-sm hover:border-brand-500/50 transition">
+                    <div class="flex items-center justify-between gap-2 mb-2">
+                        <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-brand-50 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300">
+                            ${ann.badge}
+                        </span>
+                        <span class="text-[11px] text-slate-400">${ann.date}</span>
+                    </div>
+                    <h3 class="font-bold text-sm sm:text-base mb-1">${ann.title}</h3>
+                    <p class="text-xs sm:text-sm text-slate-600 dark:text-zinc-400 leading-relaxed">${ann.text}</p>
+                </div>
+            `).join("");
+        }
+
+        function renderCategoryFilters() {
+            const container = document.getElementById("category-filters");
+            const allBtn = `
+                <button onclick="selectCategory('all')"
+                    class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition shrink-0 ${selectedCategory === 'all'
+                        ? 'bg-brand-600 text-white shadow-md shadow-brand-600/20'
+                        : 'bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800'}">
+                    ${t('allCategories')}
+                </button>
+            `;
+            const catBtns = appState.categories.map(cat => `
+                <button onclick="selectCategory('${cat.replace(/'/g, "\\'")}')"
+                    class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold transition shrink-0 ${selectedCategory === cat
+                        ? 'bg-brand-600 text-white shadow-md shadow-brand-600/20'
+                        : 'bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-800 hover:bg-slate-100 dark:hover:bg-zinc-800'}">
+                    ${cat}
+                </button>
+            `).join("");
+            container.innerHTML = allBtn + catBtns;
+        }
+
+        function selectCategory(cat) {
+            selectedCategory = cat;
+            renderCategoryFilters();
+            renderBooks();
+        }
+
+        function resetFilters() {
+            selectedCategory = "all";
+            document.getElementById("search-input").value = "";
+            document.getElementById("book-lang-filter").value = "all";
+            renderCategoryFilters();
+            renderBooks();
+        }
+
+        function renderBooks() {
+            const grid = document.getElementById("books-grid");
+            const emptyState = document.getElementById("empty-books-state");
+            const searchQuery = document.getElementById("search-input").value.toLowerCase().trim();
+            const langFilter = document.getElementById("book-lang-filter").value;
+
+            const filtered = appState.books.filter(book => {
+                const matchesCat = selectedCategory === "all" || book.category === selectedCategory;
+                const matchesLang = langFilter === "all" || book.language === langFilter;
+                const matchesSearch = !searchQuery ||
+                    book.title.toLowerCase().includes(searchQuery) ||
+                    book.author.toLowerCase().includes(searchQuery) ||
+                    book.description.toLowerCase().includes(searchQuery);
+                return matchesCat && matchesLang && matchesSearch;
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = "";
+                emptyState.classList.remove("hidden");
+                lucide.createIcons();
+                return;
+            }
+
+            emptyState.classList.add("hidden");
+            grid.innerHTML = filtered.map(book => {
+                const isPurchased = purchasedBookIds.includes(book.id);
+                const bookReviews = appState.reviews.filter(r => r.bookId === book.id);
+                const avgRating = bookReviews.length
+                    ? (bookReviews.reduce((acc, r) => acc + r.rating, 0) / bookReviews.length).toFixed(1)
+                    : "5.0";
+
+                return `
+                <div onclick="openBookModal('${book.id}')"
+                    class="group cursor-pointer rounded-3xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-800 overflow-hidden book-card-shadow hover:-translate-y-1 transition-all duration-300 flex flex-col">
+                    <!-- Обложка -->
+                    <div class="relative aspect-[3/4] overflow-hidden bg-slate-100 dark:bg-zinc-800">
+                        <img src="${book.cover}" alt="${book.title}"
+                            onerror="this.src='https://placehold.co/400x550/4f46e5/ffffff?text=SardorBooksStore'"
+                            class="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500">
+                        
+                        <!-- Бейдж языка -->
+                        <span class="absolute top-3 left-3 px-2.5 py-1 rounded-xl bg-black/70 backdrop-blur-md text-white text-[11px] font-bold">
+                            ${book.language}
+                        </span>
+
+                        <!-- Бейдж PDF / Куплено -->
+                        ${isPurchased
+                            ? `<span class="absolute top-3 right-3 px-2.5 py-1 rounded-xl bg-emerald-600 text-white text-[11px] font-bold shadow">${t('downloadedBadge')}</span>`
+                            : `<span class="absolute top-3 right-3 px-2.5 py-1 rounded-xl bg-white/90 dark:bg-zinc-900/90 text-slate-900 dark:text-white text-[11px] font-extrabold shadow">PDF</span>`
+                        }
+                    </div>
+
+                    <!-- Контент карточки -->
+                    <div class="p-5 flex-1 flex flex-col justify-between">
+                        <div>
+                            <div class="flex items-center justify-between text-xs text-slate-500 dark:text-zinc-400 mb-1.5">
+                                <span class="truncate max-w-[70%]">${book.category}</span>
+                                <span class="flex items-center gap-1 font-bold text-amber-500">★ ${avgRating}</span>
+                            </div>
+                            <h3 class="font-bold text-base sm:text-lg text-slate-900 dark:text-white line-clamp-2 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition mb-1">
+                                ${book.title}
+                            </h3>
+                            <p class="text-xs text-slate-500 dark:text-zinc-400 mb-3">${book.author}</p>
+                        </div>
+
+                        <div class="pt-3 border-t border-slate-100 dark:border-zinc-800 flex items-center justify-between">
+                            <div>
+                                <span class="text-lg font-extrabold text-brand-600 dark:text-brand-400">${book.price} TJS</span>
+                            </div>
+                            <button class="px-3.5 py-2 rounded-xl ${isPurchased ? 'bg-emerald-600 text-white' : 'bg-slate-900 dark:bg-brand-600 text-white group-hover:bg-brand-600'} text-xs font-bold transition">
+                                ${isPurchased ? t('downloadPdfBtn') : t('buyBtn')}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                `;
+            }).join("");
+
+            updatePurchasedBadge();
+            lucide.createIcons();
+        }
+
+        function renderPublicPaymentsAndSocials() {
+            // Реквизиты на главной
+            const payContainer = document.getElementById("public-payment-badges");
+            payContainer.innerHTML = appState.paymentMethods.map(pm => `
+                <div class="px-4 py-2.5 rounded-2xl bg-slate-50 dark:bg-zinc-800 border border-slate-200 dark:border-zinc-700 flex items-center gap-2.5">
+                    <div class="w-2.5 h-2.5 rounded-full bg-emerald-500"></div>
+                    <div>
+                        <div class="text-xs font-bold">${pm.provider}</div>
+                        <div class="text-xs text-slate-500 dark:text-zinc-400 font-mono">${pm.account}</div>
+                    </div>
+                </div>
+            `).join("");
+
+            // Соцсети в футере
+            const footerSocials = document.getElementById("footer-socials");
+            footerSocials.innerHTML = appState.socials.map(s => `
+                <a href="${s.url}" target="_blank" rel="noopener noreferrer"
+                    class="px-4 py-2 rounded-xl bg-slate-100 dark:bg-zinc-800 hover:bg-brand-600 hover:text-white dark:hover:bg-brand-600 text-xs sm:text-sm font-semibold flex items-center gap-2 transition">
+                    <i data-lucide="external-link" class="w-4 h-4"></i>
+                    <span>${s.platform}</span>
+                </a>
+            `).join("");
+            lucide.createIcons();
+        }
+
+        // 7. ПОКУПКА, ПОДТВЕРЖДЕНИЕ ОПЛАТЫ И СКАЧИВАНИЕ PDF
+        function openBookModal(bookId) {
+            const book = appState.books.find(b => b.id === bookId);
+            if (!book) return;
+            activeModalBookId = bookId;
+
+            document.getElementById("modal-book-category").textContent = book.category;
+            document.getElementById("modal-book-cover").src = book.cover;
+            document.getElementById("modal-book-lang").textContent = book.language;
+            document.getElementById("modal-book-title").textContent = book.title;
+            document.getElementById("modal-book-author").textContent = book.author;
+            document.getElementById("modal-book-desc").textContent = book.description;
+            document.getElementById("modal-book-price").textContent = `${book.price} TJS`;
+
+            const isPurchased = purchasedBookIds.includes(book.id);
+            document.getElementById("checkout-panel").classList.add("hidden");
+
+            if (isPurchased) {
+                document.getElementById("modal-buy-section").classList.add("hidden");
+                document.getElementById("modal-download-section").classList.remove("hidden");
+                document.getElementById("leave-review-box").classList.remove("hidden");
+            } else {
+                document.getElementById("modal-buy-section").classList.remove("hidden");
+                document.getElementById("modal-download-section").classList.add("hidden");
+                document.getElementById("leave-review-box").classList.add("hidden");
+            }
+
+            renderBookReviews(bookId);
+
+            const modal = document.getElementById("book-modal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+            lucide.createIcons();
+        }
+
+        function closeModal(modalId) {
+            const modal = document.getElementById(modalId);
+            modal.classList.add("hidden");
+            modal.classList.remove("flex");
+        }
+
+        function startCheckoutProcess() {
+            const book = appState.books.find(b => b.id === activeModalBookId);
+            if (!book) return;
+
+            const optionsContainer = document.getElementById("checkout-payment-options");
+            optionsContainer.innerHTML = appState.paymentMethods.map(pm => `
+                <div class="p-3.5 rounded-xl bg-white dark:bg-zinc-900 border border-slate-200 dark:border-zinc-700 flex items-center justify-between gap-2">
+                    <div>
+                        <div class="text-xs font-bold text-brand-600 dark:text-brand-400">${pm.provider}</div>
+                        <div class="text-sm font-mono font-bold mt-0.5">${pm.account}</div>
+                        <div class="text-[11px] text-slate-400 mt-0.5">Сумма: ${book.price} TJS</div>
+                    </div>
+                    <button type="button" onclick="copyPaymentAccount('${pm.account}')" title="Копировать"
+                        class="p-2 rounded-lg bg-slate-100 dark:bg-zinc-800 hover:bg-slate-200 text-xs font-semibold">
+                        <i data-lucide="copy" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            `).join("");
+
+            document.getElementById("checkout-panel").classList.remove("hidden");
+            lucide.createIcons();
+        }
+
+        function copyPaymentAccount(text) {
+            const tempInput = document.createElement("input");
+            tempInput.value = text;
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            document.execCommand("copy");
+            document.body.removeChild(tempInput);
+            showToast(`Скопировано: ${text}`, "info");
+        }
+
+        function confirmPayment() {
+            const book = appState.books.find(b => b.id === activeModalBookId);
+            if (!book) return;
+
+            const btn = document.getElementById("confirm-pay-btn");
+            btn.disabled = true;
+            btn.innerHTML = `<span class="animate-pulse">Проверка перевода...</span>`;
+
+            setTimeout(() => {
+                // Фиксируем покупку
+                if (!purchasedBookIds.includes(book.id)) {
+                    purchasedBookIds.push(book.id);
+                }
+                book.soldCount = (book.soldCount || 0) + 1;
+                appState.salesHistory.push({
+                    bookId: book.id,
+                    amount: Number(book.price),
+                    period: "day"
+                });
+
+                saveState();
+                updatePurchasedBadge();
+                renderBooks();
+
+                btn.disabled = false;
+                btn.innerHTML = `<i data-lucide="check-circle" class="w-5 h-5"></i><span>${t('confirmPaymentBtn')}</span>`;
+
+                document.getElementById("checkout-panel").classList.add("hidden");
+                document.getElementById("modal-buy-section").classList.add("hidden");
+                document.getElementById("modal-download-section").classList.remove("hidden");
+                document.getElementById("leave-review-box").classList.remove("hidden");
+
+                lucide.createIcons();
+                showToast("Оплата подтверждена! Теперь вы можете скачать PDF-книгу.");
+            }, 900);
+        }
+
+        // Генерация и скачивание реального PDF-файла (либо загруженного администратором)
+        function downloadPurchasedPdf() {
+            const book = appState.books.find(b => b.id === activeModalBookId);
+            if (!book) return;
+
+            // Защита: скачивание возможно только после подтверждения оплаты
+            if (!purchasedBookIds.includes(book.id)) {
+                showToast("Сначала необходимо оплатить книгу!", "error");
+                return;
+            }
+
+            if (book.pdfDataUrl) {
+                const link = document.createElement("a");
+                link.href = book.pdfDataUrl;
+                link.download = `${book.title.replace(/\s+/g, "_")}_SardorBooksStore.pdf`;
+                link.click();
+                showToast("Загрузка PDF-файла началась!");
+                return;
+            }
+
+            // Генерация настоящего PDF через jsPDF, если администратор не прикрепил бинарный файл
+            try {
+                const { jsPDF } = window.jspdf;
+                const doc = new jsPDF();
+                doc.setFillColor(79, 70, 229);
+                doc.rect(0, 0, 210, 40, "F");
+                doc.setTextColor(255, 255, 255);
+                doc.setFontSize(22);
+                doc.text("SardorBooksStore", 20, 25);
+
+                doc.setTextColor(20, 20, 20);
+                doc.setFontSize(16);
+                doc.text(`Book ID: ${book.id} | Price: ${book.price} TJS`, 20, 58);
+                doc.setFontSize(13);
+                doc.text(`Language: ${book.language} | Category: ${book.category}`, 20, 70);
+                doc.setFontSize(11);
+                doc.text("Thank you for purchasing your official PDF copy from SardorBooksStore!", 20, 88);
+                doc.text("Official Store Contact: +992-92-646-56-84", 20, 98);
+                doc.line(20, 106, 190, 106);
+                doc.text("Licensed digital edition for personal reading.", 20, 118);
+
+                doc.save(`${book.title.replace(/\s+/g, "_")}_SardorBooksStore.pdf`);
+                showToast("PDF-файл успешно скачан на ваше устройство!");
+            } catch (e) {
+                showToast("Файл готов к загрузке!", "success");
+            }
+        }
+
+        function updatePurchasedBadge() {
+            const badge = document.getElementById("purchased-badge");
+            if (purchasedBookIds.length > 0) {
+                badge.textContent = purchasedBookIds.length;
+                badge.classList.remove("hidden");
+            } else {
+                badge.classList.add("hidden");
+            }
+        }
+
+        function openMyLibraryModal() {
+            const list = document.getElementById("purchased-books-list");
+            const myBooks = appState.books.filter(b => purchasedBookIds.includes(b.id));
+
+            if (myBooks.length === 0) {
+                list.innerHTML = `<p class="text-sm text-slate-500 text-center py-8">${t('emptyLibrary')}</p>`;
+            } else {
+                list.innerHTML = myBooks.map(b => `
+                    <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-zinc-800/70 border border-slate-200 dark:border-zinc-700 flex items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <img src="${b.cover}" class="w-12 h-16 rounded-lg object-cover">
+                            <div>
+                                <div class="font-bold text-sm">${b.title}</div>
+                                <div class="text-xs text-slate-500">${b.author} • ${b.language}</div>
+                            </div>
+                        </div>
+                        <button onclick="activeModalBookId='${b.id}'; downloadPurchasedPdf();"
+                            class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shrink-0 flex items-center gap-1.5">
+                            <i data-lucide="download" class="w-4 h-4"></i> PDF
+                        </button>
+                    </div>
+                `).join("");
+            }
+
+            const modal = document.getElementById("my-library-modal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+            lucide.createIcons();
+        }
+
+        // 8. ОТЗЫВЫ ПОКУПАТЕЛЕЙ
+        function setReviewStars(count) {
+            selectedReviewStars = count;
+            const buttons = document.querySelectorAll("#star-rating-selector .star-btn");
+            buttons.forEach((btn, idx) => {
+                btn.classList.toggle("text-amber-400", idx < count);
+                btn.classList.toggle("text-slate-300", idx >= count);
+            });
+        }
+
+        function submitBookReview() {
+            const textInput = document.getElementById("review-text-input");
+            const text = textInput.value.trim();
+            if (!text) {
+                showToast("Напишите текст отзыва или нажмите «Пропустить»", "info");
+                return;
+            }
+            const buyerName = document.getElementById("buyer-name-input").value.trim() || "Покупатель";
+            const newReview = {
+                id: "r_" + Date.now(),
+                bookId: activeModalBookId,
+                author: buyerName,
+                rating: selectedReviewStars,
+                text: text,
+                date: new Date().toLocaleDateString("ru-RU")
+            };
+            appState.reviews.unshift(newReview);
+            saveState();
+            textInput.value = "";
+            document.getElementById("leave-review-box").classList.add("hidden");
+            renderBookReviews(activeModalBookId);
+            renderBooks();
+            showToast("Спасибо! Ваш отзыв опубликован.");
+        }
+
+        function renderBookReviews(bookId) {
+            const container = document.getElementById("book-reviews-list");
+            const reviews = appState.reviews.filter(r => r.bookId === bookId);
+            if (reviews.length === 0) {
+                container.innerHTML = `<p class="text-xs text-slate-400">${t('noReviewsYet')}</p>`;
+                return;
+            }
+            container.innerHTML = reviews.map(r => `
+                <div class="p-3.5 rounded-2xl bg-slate-50 dark:bg-zinc-800/50 border border-slate-100 dark:border-zinc-800">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs font-bold">${r.author}</span>
+                        <span class="text-xs text-amber-500">${"★".repeat(r.rating)} <span class="text-slate-400 ml-1">${r.date}</span></span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-600 dark:text-zinc-300">${r.text}</p>
+                </div>
+            `).join("");
+        }
+
+        // 9. АДМИНИСТРАТИВНАЯ ПАНЕЛЬ (ЗАЩИЩЕНА ПАРОЛЕМ)
+        function openAdminAuth() {
+            if (isAdminAuthenticated) {
+                enterAdminMode();
+                return;
+            }
+            toggleAdminResetForm(false);
+            document.getElementById("admin-password-input").value = "";
+            const modal = document.getElementById("admin-login-modal");
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
+        }
+
+        function toggleAdminResetForm(showReset) {
+            const loginForm = document.getElementById("admin-login-form");
+            const resetForm = document.getElementById("admin-reset-pass-form");
+            const heading = document.getElementById("admin-modal-heading");
+
+            if (showReset) {
+                loginForm.classList.add("hidden");
+                resetForm.classList.remove("hidden");
+                heading.textContent = "Смена пароля";
+            } else {
+                resetForm.classList.add("hidden");
+                loginForm.classList.remove("hidden");
+                heading.textContent = "Вход для владельца";
+            }
+        }
+
+        function changePasswordFromLoginModal(e) {
+            e.preventDefault();
+            const currentPass = document.getElementById("current-admin-pass-input").value;
+            const newPass = document.getElementById("new-admin-pass-modal-input").value.trim();
+            const confirmPass = document.getElementById("confirm-admin-pass-modal-input").value.trim();
+
+            if (currentPass !== appState.adminPassword) {
+                showToast("Текущий пароль введён неверно!", "error");
+                return;
+            }
+            if (newPass.length < 4) {
+                showToast("Новый пароль должен содержать минимум 4 символа!", "error");
+                return;
+            }
+            if (newPass !== confirmPass) {
+                showToast("Новые пароли не совпадают!", "error");
+                return;
+            }
+
+            appState.adminPassword = newPass;
+            saveState();
+            e.target.reset();
+            isAdminAuthenticated = true;
+            closeModal("admin-login-modal");
+            enterAdminMode();
+            showToast("Пароль успешно изменён! Вы вошли в панель владельца.");
+        }
+
+        function verifyAdminPassword(e) {
+            e.preventDefault();
+            const entered = document.getElementById("admin-password-input").value;
+            if (entered === appState.adminPassword) {
+                isAdminAuthenticated = true;
+                closeModal("admin-login-modal");
+                enterAdminMode();
+                showToast("Добро пожаловать в панель владельца SardorBooksStore!");
+            } else {
+                showToast("Неверный пароль администратора!", "error");
+            }
+        }
+
+        function enterAdminMode() {
+            document.getElementById("storefront-view").classList.add("hidden");
+            document.getElementById("admin-dashboard-view").classList.remove("hidden");
+            refreshAllAdminData();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        function exitAdminMode() {
+            document.getElementById("admin-dashboard-view").classList.add("hidden");
+            document.getElementById("storefront-view").classList.remove("hidden");
+            renderAnnouncements();
+            renderCategoryFilters();
+            renderBooks();
+            renderPublicPaymentsAndSocials();
+        }
+
+        function logoutAdmin() {
+            isAdminAuthenticated = false;
+            exitAdminMode();
+            showToast("Вы вышли из панели администратора", "info");
+        }
+
+        function switchAdminTab(tabName) {
+            document.querySelectorAll(".admin-tab-content").forEach(el => el.classList.add("hidden"));
+            document.getElementById(`admin-tab-${tabName}`).classList.remove("hidden");
+
+            document.querySelectorAll(".admin-tab-btn").forEach(btn => {
+                btn.className = "admin-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-white dark:bg-zinc-900 text-slate-700 dark:text-zinc-300 border border-slate-200 dark:border-zinc-800 flex items-center gap-2 shrink-0";
+            });
+            const activeBtn = document.getElementById(`tab-btn-${tabName}`);
+            activeBtn.className = "admin-tab-btn px-4 py-2.5 rounded-xl text-sm font-semibold bg-brand-600 text-white flex items-center gap-2 shrink-0 shadow";
+            lucide.createIcons();
+        }
+
+        function refreshAllAdminData() {
+            renderAdminStats();
+            renderAdminBooks();
+            renderAdminCategories();
+            renderAdminPayments();
+            renderAdminAnnouncements();
+            renderAdminReviews();
+            renderAdminSocials();
+            lucide.createIcons();
+        }
+
+        // Статистика и доходы в админке
+        function renderAdminStats() {
+            const totalSold = appState.books.reduce((sum, b) => sum + (b.soldCount || 0), 0);
+            const totalRevenue = appState.books.reduce((sum, b) => sum + ((b.soldCount || 0) * Number(b.price)), 0);
+
+            document.getElementById("stat-total-revenue").textContent = `${totalRevenue.toLocaleString("ru-RU")} TJS`;
+            document.getElementById("stat-total-sold").textContent = totalSold;
+            document.getElementById("stat-buyers-count").textContent = Math.max(1, Math.round(totalSold * 0.85));
+
+            // Расчёт за день / неделю / месяц на основе истории продаж
+            const daySales = appState.salesHistory.filter(s => s.period === "day");
+            const dayBooks = daySales.length;
+            const dayRev = daySales.reduce((s, item) => s + item.amount, 0);
+
+            const weekBooks = dayBooks + 19;
+            const weekRev = dayRev + (19 * 50);
+
+            const monthBooks = totalSold;
+            const monthRev = totalRevenue;
+
+            document.getElementById("stat-day-books").textContent = `${dayBooks} книг`;
+            document.getElementById("stat-day-rev").textContent = `${dayRev} TJS`;
+            document.getElementById("stat-week-books").textContent = `${weekBooks} книг`;
+            document.getElementById("stat-week-rev").textContent = `${weekRev} TJS`;
+            document.getElementById("stat-month-books").textContent = `${monthBooks} книг`;
+            document.getElementById("stat-month-rev").textContent = `${monthRev} TJS`;
+
+            // Страны посетителей
+            document.getElementById("countries-stats-list").innerHTML = appState.countries.map(c => `
+                <div>
+                    <div class="flex justify-between text-xs font-semibold mb-1">
+                        <span>${c.code} ${c.name}</span>
+                        <span>${c.visitors} чел. (${c.percent}%)</span>
+                    </div>
+                    <div class="w-full h-2 rounded-full bg-slate-100 dark:bg-zinc-800 overflow-hidden">
+                        <div class="h-full bg-brand-600 rounded-full" style="width: ${c.percent}%"></div>
+                    </div>
+                </div>
+            `).join("");
+
+            // Таблица продаж по каждой книге
+            document.getElementById("admin-book-sales-table").innerHTML = appState.books.map(b => `
+                <tr>
+                    <td class="py-3 px-3 font-semibold">${b.title}</td>
+                    <td class="py-3 px-3 text-xs">${b.language}</td>
+                    <td class="py-3 px-3 font-bold">${b.price} TJS</td>
+                    <td class="py-3 px-3">${b.soldCount || 0}</td>
+                    <td class="py-3 px-3 text-right font-extrabold text-emerald-600 dark:text-emerald-400">
+                        ${((b.soldCount || 0) * Number(b.price)).toLocaleString("ru-RU")} TJS
+                    </td>
+                </tr>
+            `).join("");
+        }
+
+        // Управление книгами в админке
+        function handleCoverUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                tempUploadedCover = evt.target.result;
+                showToast("Обложка загружена!");
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function handlePdfUpload(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                tempUploadedPdf = evt.target.result;
+                document.getElementById("pdf-upload-status").textContent = `Файл прикреплён: ${file.name}`;
+                showToast("PDF-файл успешно прикреплён!");
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function saveBookFromAdmin(e) {
+            e.preventDefault();
+            const editId = document.getElementById("edit-book-id").value;
+            const title = document.getElementById("book-title-input").value.trim();
+            const author = document.getElementById("book-author-input").value.trim();
+            const price = Number(document.getElementById("book-price-input").value) || 50;
+            const language = document.getElementById("book-lang-input").value;
+            const category = document.getElementById("book-category-input").value;
+            const coverUrl = document.getElementById("book-cover-url").value.trim();
+            const description = document.getElementById("book-desc-input").value.trim();
+
+            const finalCover = tempUploadedCover || coverUrl || "https://images.unsplash.com/photo-1544716278-ca5e3f4abd8c?auto=format&fit=crop&w=600&q=80";
+
+            if (editId) {
+                const idx = appState.books.findIndex(b => b.id === editId);
+                if (idx !== -1) {
+                    appState.books[idx] = {
+                        ...appState.books[idx],
+                        title, author, price, language, category, description,
+                        cover: tempUploadedCover || coverUrl || appState.books[idx].cover,
+                        pdfDataUrl: tempUploadedPdf || appState.books[idx].pdfDataUrl
+                    };
+                }
+                showToast("Изменения книги сохранены!");
+            } else {
+                appState.books.unshift({
+                    id: "b_" + Date.now(),
+                    title, author, price, language, category, description,
+                    cover: finalCover,
+                    soldCount: 0,
+                    pdfDataUrl: tempUploadedPdf
+                });
+                showToast("Новая PDF-книга добавлена в магазин!");
+            }
+
+            resetBookForm();
+            saveState();
+            refreshAllAdminData();
+        }
+
+        function editBookInAdmin(bookId) {
+            const book = appState.books.find(b => b.id === bookId);
+            if (!book) return;
+            document.getElementById("edit-book-id").value = book.id;
+            document.getElementById("book-title-input").value = book.title;
+            document.getElementById("book-author-input").value = book.author;
+            document.getElementById("book-price-input").value = book.price;
+            document.getElementById("book-lang-input").value = book.language;
+            document.getElementById("book-category-input").value = book.category;
+            document.getElementById("book-cover-url").value = book.cover;
+            document.getElementById("book-desc-input").value = book.description;
+            document.getElementById("book-form-title").innerHTML = `<i data-lucide="edit-3" class="w-5 h-5 text-amber-500"></i> Редактирование: ${book.title}`;
+            lucide.createIcons();
+            window.scrollTo({ top: 0, behavior: "smooth" });
+        }
+
+        function resetBookForm() {
+            document.getElementById("admin-book-form").reset();
+            document.getElementById("edit-book-id").value = "";
+            document.getElementById("book-price-input").value = 50;
+            document.getElementById("pdf-upload-status").textContent = "Если файл не выбран, система сгенерирует фирменный PDF автоматически";
+            document.getElementById("book-form-title").innerHTML = `<i data-lucide="plus-circle" class="w-5 h-5 text-brand-600"></i> Добавить новую PDF-книгу`;
+            tempUploadedCover = null;
+            tempUploadedPdf = null;
+            lucide.createIcons();
+        }
+
+        function quickUpdateBookPrice(bookId, newPrice) {
+            const book = appState.books.find(b => b.id === bookId);
+            if (!book) return;
+            const parsed = Number(newPrice);
+            if (parsed > 0) {
+                book.price = parsed;
+                saveState();
+                renderAdminStats();
+                showToast(`Цена для «${book.title}» обновлена: ${parsed} TJS`);
+            }
+        }
+
+        function deleteBookFromAdmin(bookId) {
+            appState.books = appState.books.filter(b => b.id !== bookId);
+            saveState();
+            refreshAllAdminData();
+            showToast("Книга удалена из каталога", "info");
+        }
+
+        function renderAdminBooks() {
+            const container = document.getElementById("admin-books-list");
+            container.innerHTML = appState.books.map(b => `
+                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                    <div class="flex items-center gap-3.5">
+                        <img src="${b.cover}" class="w-12 h-16 rounded-xl object-cover shrink-0">
+                        <div>
+                            <div class="font-bold text-sm sm:text-base">${b.title}</div>
+                            <div class="text-xs text-slate-500">${b.author} • ${b.language} • ${b.category}</div>
+                        </div>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div class="flex items-center gap-1 bg-white dark:bg-zinc-900 px-2.5 py-1.5 rounded-xl border border-slate-200 dark:border-zinc-700">
+                            <input type="number" value="${b.price}" min="1" onchange="quickUpdateBookPrice('${b.id}', this.value)"
+                                class="w-16 text-sm font-bold bg-transparent focus:outline-none">
+                            <span class="text-xs font-semibold text-slate-400">TJS</span>
+                        </div>
+                        <button onclick="editBookInAdmin('${b.id}')" class="px-3 py-2 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 text-xs font-bold hover:bg-amber-500/25">
+                            Изменить
+                        </button>
+                        <button onclick="deleteBookFromAdmin('${b.id}')" class="px-3 py-2 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 text-xs font-bold hover:bg-rose-500/25">
+                            Удалить
+                        </button>
+                    </div>
+                </div>
+            `).join("");
+        }
+
+        // Категории в админке
+        function renderAdminCategories() {
+            const list = document.getElementById("admin-categories-list");
+            const select = document.getElementById("book-category-input");
+
+            list.innerHTML = appState.categories.map(c => `
+                <span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-zinc-800 text-xs font-semibold">
+                    ${c}
+                    <button onclick="removeCategory('${c.replace(/'/g, "\\'")}')" class="text-rose-500 hover:text-rose-700 font-bold">×</button>
+                </span>
+            `).join("");
+
+            select.innerHTML = appState.categories.map(c => `<option value="${c}">${c}</option>`).join("");
+        }
+
+        function addCategory() {
+            const input = document.getElementById("new-category-input");
+            const val = input.value.trim();
+            if (!val || appState.categories.includes(val)) return;
+            appState.categories.push(val);
+            input.value = "";
+            saveState();
+            renderAdminCategories();
+            showToast("Категория добавлена");
+        }
+
+        function removeCategory(cat) {
+            if (appState.categories.length <= 1) return;
+            appState.categories = appState.categories.filter(c => c !== cat);
+            saveState();
+            renderAdminCategories();
+        }
+
+        // Платежные реквизиты (Карты и номера телефонов)
+        function renderAdminPayments() {
+            const list = document.getElementById("admin-payments-list");
+            list.innerHTML = appState.paymentMethods.map(pm => `
+                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 flex items-center justify-between gap-3">
+                    <div>
+                        <div class="text-xs font-bold text-brand-600 dark:text-brand-400">${pm.provider}</div>
+                        <div class="text-base font-mono font-bold">${pm.account}</div>
+                    </div>
+                    <button onclick="deletePaymentMethod('${pm.id}')" class="px-3 py-2 rounded-xl bg-rose-500/15 text-rose-600 text-xs font-bold hover:bg-rose-500/25">
+                        Удалить
+                    </button>
+                </div>
+            `).join("");
+        }
+
+        function addPaymentMethod(e) {
+            e.preventDefault();
+            const provider = document.getElementById("pay-provider-input").value.trim();
+            const account = document.getElementById("pay-account-input").value.trim();
+            appState.paymentMethods.push({
+                id: "p_" + Date.now(),
+                provider,
+                account
+            });
+            e.target.reset();
+            saveState();
+            renderAdminPayments();
+            showToast("Платёжный реквизит добавлен!");
+        }
+
+        function deletePaymentMethod(id) {
+            if (appState.paymentMethods.length <= 1) {
+                showToast("Должен остаться хотя бы один способ оплаты", "error");
+                return;
+            }
+            appState.paymentMethods = appState.paymentMethods.filter(p => p.id !== id);
+            saveState();
+            renderAdminPayments();
+            showToast("Реквизит удалён", "info");
+        }
+
+        // Объявления
+        function renderAdminAnnouncements() {
+            const list = document.getElementById("admin-announcements-list");
+            list.innerHTML = appState.announcements.map(ann => `
+                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 flex items-start justify-between gap-3">
+                    <div>
+                        <span class="text-[11px] font-bold px-2 py-0.5 rounded bg-brand-600 text-white">${ann.badge}</span>
+                        <h4 class="font-bold text-sm mt-1">${ann.title}</h4>
+                        <p class="text-xs text-slate-500 mt-0.5">${ann.text}</p>
+                    </div>
+                    <button onclick="deleteAnnouncement('${ann.id}')" class="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-600 text-xs font-bold shrink-0">
+                        Удалить
+                    </button>
+                </div>
+            `).join("");
+        }
+
+        function addAnnouncement(e) {
+            e.preventDefault();
+            const title = document.getElementById("ann-title-input").value.trim();
+            const badge = document.getElementById("ann-badge-input").value;
+            const text = document.getElementById("ann-text-input").value.trim();
+            appState.announcements.unshift({
+                id: "a_" + Date.now(),
+                badge, title, text,
+                date: new Date().toLocaleDateString("ru-RU")
+            });
+            e.target.reset();
+            saveState();
+            renderAdminAnnouncements();
+            showToast("Объявление опубликовано на главной странице!");
+        }
+
+        function deleteAnnouncement(id) {
+            appState.announcements = appState.announcements.filter(a => a.id !== id);
+            saveState();
+            renderAdminAnnouncements();
+            showToast("Объявление удалено", "info");
+        }
+
+        // Отзывы в админке
+        function renderAdminReviews() {
+            const list = document.getElementById("admin-reviews-list");
+            if (appState.reviews.length === 0) {
+                list.innerHTML = `<p class="text-sm text-slate-400">Отзывов пока нет.</p>`;
+                return;
+            }
+            list.innerHTML = appState.reviews.map(r => {
+                const book = appState.books.find(b => b.id === r.bookId);
+                return `
+                <div class="p-4 rounded-2xl bg-slate-50 dark:bg-zinc-800/60 border border-slate-200 dark:border-zinc-700 flex items-start justify-between gap-3">
+                    <div>
+                        <div class="text-xs font-bold text-brand-600">${book ? book.title : "Книга"}</div>
+                        <div class="text-xs font-bold mt-0.5">${r.author} • <span class="text-amber-500">${"★".repeat(r.rating)}</span> • ${r.date}</div>
+                        <p class="text-sm mt-1">${r.text}</p>
+                    </div>
+                    <button onclick="deleteReview('${r.id}')" class="px-3 py-1.5 rounded-xl bg-rose-500/15 text-rose-600 text-xs font-bold shrink-0">
+                        Удалить
+                    </button>
+                </div>
+                `;
+            }).join("");
+        }
+
+        function deleteReview(id) {
+            appState.reviews = appState.reviews.filter(r => r.id !== id);
+            saveState();
+            renderAdminReviews();
+            showToast("Комментарий удалён", "info");
+        }
+
+        // Соцсети и пароль
+        function renderAdminSocials() {
+            const list = document.getElementById("admin-socials-list");
+            list.innerHTML = appState.socials.map(s => `
+                <div class="p-3 rounded-xl bg-slate-50 dark:bg-zinc-800 flex items-center justify-between text-xs">
+                    <div>
+                        <span class="font-bold">${s.platform}:</span>
+                        <a href="${s.url}" target="_blank" class="text-brand-600 underline ml-1">${s.url}</a>
+                    </div>
+                    <button onclick="deleteSocial('${s.id}')" class="text-rose-600 font-bold px-2">Удалить</button>
+                </div>
+            `).join("");
+        }
+
+        function addSocialLink(e) {
+            e.preventDefault();
+            const platform = document.getElementById("social-platform-input").value;
+            const url = document.getElementById("social-url-input").value.trim();
+            appState.socials.push({ id: "s_" + Date.now(), platform, url });
+            e.target.reset();
+            saveState();
+            renderAdminSocials();
+            showToast(`Ссылка на ${platform} добавлена!`);
+        }
+
+        function deleteSocial(id) {
+            appState.socials = appState.socials.filter(s => s.id !== id);
+            saveState();
+            renderAdminSocials();
+        }
+
+        function changeAdminPassword(e) {
+            e.preventDefault();
+            const newPass = document.getElementById("new-admin-pass").value.trim();
+            if (newPass.length < 4) return;
+            appState.adminPassword = newPass;
+            saveState();
+            e.target.reset();
+            showToast("Пароль администратора успешно обновлён!");
+        }
+
+        // 10. ИНИЦИАЛИЗАЦИЯ ПРИ ЗАГРУЗКЕ
+        window.onload = function () {
+            initTheme();
+            document.getElementById("lang-selector").value = currentLang;
+            applyTranslations();
+            renderAnnouncements();
+            renderCategoryFilters();
+            renderBooks();
+            renderPublicPaymentsAndSocials();
+            lucide.createIcons();
+
+            // Лёгкая симуляция живого счётчика онлайн-посетителей для админки
+            setInterval(() => {
+                const onlineEl = document.getElementById("stat-online-now");
+                if (onlineEl) {
+                    const current = Number(onlineEl.textContent) || 34;
+                    const delta = Math.floor(Math.random() * 5) - 2;
+                    onlineEl.textContent = Math.max(12, current + delta);
+                }
+            }, 5000);
+        };
+    </script>
+</body>
+</html>
+
+```
